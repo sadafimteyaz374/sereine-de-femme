@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { getStyleRecommendation } = require('../controllers/styleController');
-const verifyToken = require('../middleware/verifytoken');
+const verifyToken = require('../middleware/verifyToken');
 const User = require('../models/User');
 
 router.post('/recommend', verifyToken, getStyleRecommendation);
