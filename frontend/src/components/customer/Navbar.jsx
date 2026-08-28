@@ -102,7 +102,6 @@ const Navbar = () => {
                     <li><Link to="/collection" className="hover:opacity-60 transition-opacity">Collection</Link></li>
                     <li><Link to="/newArrivals" className="hover:opacity-60 transition-opacity">New Arrivals</Link></li>
                     <li><Link to="/gift" className="hover:opacity-60 transition-opacity">Gifts</Link></li>
-                    <li><Link to="/gift" className="hover:opacity-60 transition-opacity">Gifts</Link></li>
                     <li><Link to="/ai-stylist" className="hover:opacity-60 transition-opacity">✨ AI Stylist</Link></li>
                 </ul>
             </div>
