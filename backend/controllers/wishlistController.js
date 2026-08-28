@@ -1,9 +1,17 @@
 const Wishlist = require("../models/Wishlist");
 const Product = require("../models/Product");
+const jwt = require("jsonwebtoken");
 
 const addToWishlist = async (req, res) => {
     try {
-        const userId = req.user?.id || req.user?._id || req.body.userId;
+        let userId = req.user?.id || req.user?._id || req.body.userId;
+
+        if (!userId && req.headers.authorization) {
+            const token = req.headers.authorization.split(" ")[1];
+            const decoded = jwt.verify(token, process.env.JWT_SECRET);
+            userId = decoded.id || decoded.userId || decoded._id;
+        }
+
         const { productId } = req.body;
 
         if (!userId || !productId) {
@@ -18,7 +26,6 @@ const addToWishlist = async (req, res) => {
                 products: [productId]
             });
         } else {
-            // Check if product already exists in wishlist array
             if (!wishlist.products.includes(productId)) {
                 wishlist.products.push(productId);
             }
@@ -34,11 +41,23 @@ const addToWishlist = async (req, res) => {
 
 const removeFromWishlist = async (req, res) => {
     try {
-        const userId = req.user.id;
+        let userId = req.user?.id || req.user?._id || req.body.userId;
+
+        if (!userId && req.headers.authorization) {
+            const token = req.headers.authorization.split(" ")[1];
+            const decoded = jwt.verify(token, process.env.JWT_SECRET);
+            userId = decoded.id || decoded.userId || decoded._id;
+        }
+
         const { productId } = req.params;
 
+        if (!userId || !productId) {
+            return res.status(400).json({ success: false, message: "User ID and Product ID are required" });
+        }
+
+        // Fixed: changed { user: userId } to { userId }
         const updatedWishlist = await Wishlist.findOneAndUpdate(
-            { user: userId },
+            { userId }, 
             { $pull: { products: productId } }, 
             { new: true }
         );
@@ -60,7 +79,13 @@ const removeFromWishlist = async (req, res) => {
 
 const getWishlist = async (req, res) => {
     try {
-        const userId = req.user.id || req.user._id;
+        let userId = req.user?.id || req.user?._id;
+
+        if (!userId && req.headers.authorization) {
+            const token = req.headers.authorization.split(" ")[1];
+            const decoded = jwt.verify(token, process.env.JWT_SECRET);
+            userId = decoded.id || decoded.userId || decoded._id;
+        }
 
         let wishlist = await Wishlist.findOne({ userId }).populate('products');
         

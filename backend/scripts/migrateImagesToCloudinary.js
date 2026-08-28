@@ -1,22 +1,3 @@
-/**
- * One-time migration script.
- *
- * Finds every product whose imageURL still points at the old local
- * "/uploads/<filename>" path, uploads that file (from the local backend/uploads
- * folder) to Cloudinary, and updates the product's imageURL + imagePublicId
- * to the new permanent Cloudinary URL.
- *
- * Run it once, locally, from the backend folder:
- *   node scripts/migrateImagesToCloudinary.js
- *
- * Requirements before running:
- *   - backend/.env must have MONGODB_URI and the three CLOUDINARY_* keys filled in.
- *   - The old image files must still exist in backend/uploads/ (same filenames
- *     that are referenced in each product's imageURL, e.g. "abc123..." for
- *     imageURL "/uploads/abc123...").
- *
- * Safe to re-run: products that already have a cloudinary.com imageURL are skipped.
- */
 
 require('dotenv').config();
 const path = require('path');

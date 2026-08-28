@@ -13,10 +13,12 @@ const Shop = () => {
 
   const [searchInput, setSearchInput] = useState(searchQuery);
 
+  // Sync search input if URL changes externally
   useEffect(() => {
     setSearchInput(searchQuery);
   }, [searchQuery]);
 
+  // Fetch products based on searchQuery
   useEffect(() => {
     window.scrollTo(0, 0);
     const fetchProducts = async () => {
@@ -43,6 +45,22 @@ const Shop = () => {
 
     fetchProducts();
   }, [searchQuery]);
+
+  // LIVE SEARCH / DEBOUNCE EFFECT: Type karte hi automatically search trigger ho jayega
+  useEffect(() => {
+    // Agar input khali ho ya same query ho toh kuch na karein
+    if (searchInput === searchQuery) return;
+
+    const timer = setTimeout(() => {
+      if (searchInput.trim()) {
+        navigate(`/shop?search=${encodeURIComponent(searchInput.trim())}`, { replace: true });
+      } else if (searchQuery) {
+        navigate("/shop", { replace: true });
+      }
+    }, 400); // 400ms ka delay taaki bar-bar API call na ho
+
+    return () => clearTimeout(timer);
+  }, [searchInput, searchQuery, navigate]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();

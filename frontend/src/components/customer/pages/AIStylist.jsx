@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import api, { resolveImageUrl } from "../../../config/api";
 
@@ -15,9 +15,40 @@ export default function AIStylist() {
     const [notes, setNotes] = useState("");
 
     const [loading, setLoading] = useState(false);
+    const [fetchingProfile, setFetchingProfile] = useState(true);
     const [error, setError] = useState("");
     const [styleSummary, setStyleSummary] = useState("");
-    const [results, setResults] = useState(null); // null = not searched yet
+    const [results, setResults] = useState(null); 
+
+    useEffect(() => {
+        const fetchCustomerPreferences = async () => {
+            try {
+                const token = localStorage.getItem("token");
+                if (!token) {
+                    setFetchingProfile(false);
+                    return;
+                }
+
+                const { data } = await api.get("/style/user-preferences", {
+                    headers: { Authorization: `Bearer ${token}` }
+                });
+
+                if (data) {
+                    // Pre-fill fields if user has defaults or past history stored in DB
+                    if (data.preferredColor) setColor(data.preferredColor);
+                    if (data.preferredBudget) setBudget(data.preferredBudget);
+                    if (data.frequentCategory) setCategory(data.frequentCategory);
+                    if (data.styleNotes) setNotes(data.styleNotes);
+                }
+            } catch (err) {
+                console.error("Could not load customer style profile:", err);
+            } finally {
+                setFetchingProfile(false);
+            }
+        };
+
+        fetchCustomerPreferences();
+    }, []);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -26,13 +57,16 @@ export default function AIStylist() {
         setResults(null);
 
         try {
+            const token = localStorage.getItem("token");
+            const headers = token ? { Authorization: `Bearer ${token}` } : {};
+
             const { data } = await api.post("/style/recommend", {
                 occasion,
                 color,
                 category,
                 budget: budget ? Number(budget) : undefined,
                 notes,
-            });
+            }, { headers });
 
             setStyleSummary(data.styleSummary || "");
             setResults(data.data || []);
@@ -62,8 +96,7 @@ export default function AIStylist() {
                         <br className="hidden sm:block" /> styled just for you.
                     </h1>
                     <p className="mt-4 text-white/70 max-w-xl mx-auto text-sm sm:text-base">
-                        Tell us the occasion, your favorite tones and your budget — our AI stylist
-                        curates matching pieces from the Sereine De Femme collection in seconds.
+                        {fetchingProfile ? "Loading your customized style profile..." : "Tailored recommendations based on your preferences, past choices, and occasion."}
                     </p>
                 </div>
             </div>
@@ -72,7 +105,7 @@ export default function AIStylist() {
             <div className="max-w-3xl mx-auto px-6 -mt-10 relative z-10">
                 <form
                     onSubmit={handleSubmit}
-                    className="admin-card p-6 sm:p-8 space-y-6 shadow-xl shadow-brand-ink/5"
+                    className="admin-card p-6 sm:p-8 space-y-6 shadow-xl shadow-brand-ink/5 bg-white rounded-2xl"
                 >
                     <div className="grid sm:grid-cols-2 gap-5">
                         <div>
@@ -155,7 +188,7 @@ export default function AIStylist() {
                     <button
                         type="submit"
                         disabled={loading || !hasPreference}
-                        className="btn-primary w-full py-3.5 rounded-xl text-sm disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                        className="btn-primary w-full py-3.5 rounded-xl text-sm disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2 bg-black text-white font-medium"
                     >
                         {loading ? (
                             <>

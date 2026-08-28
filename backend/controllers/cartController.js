@@ -1,5 +1,4 @@
 const Cart = require("../models/Cart");
-const jwt = require("jsonwebtoken");
 
 const addToCart = async (req, res) => {
     try {
@@ -46,7 +45,14 @@ const addToCart = async (req, res) => {
 
 const removeFromCart = async (req, res) => {
     try {
-        const userId = req.user?.id || req.user?._id || req.body.userId;
+        let userId = req.user?.id || req.user?._id || req.body.userId;
+
+        if (!userId && req.headers.authorization) {
+            const token = req.headers.authorization.split(" ")[1];
+            const decoded = jwt.verify(token, process.env.JWT_SECRET);
+            userId = decoded.id || decoded.userId || decoded._id;
+        }
+
         const { productId } = req.params; 
 
         let cart = await Cart.findOne({ userId });

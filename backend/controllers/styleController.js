@@ -1,5 +1,6 @@
 const axios = require('axios');
 const Product = require('../models/Product');
+const User = require('../models/User');
 
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
 const GROQ_MODEL = 'openai/gpt-oss-120b';
@@ -8,12 +9,24 @@ const MAX_CANDIDATES = 60;
 
 const getStyleRecommendation = async (req, res) => {
     try {
-        const { occasion, color, budget, notes, category } = req.body;
+        let { occasion, color, budget, notes, category } = req.body;
 
-        if (!occasion && !color && !category && !notes) {
+        // Agar request me koi preference nahi aayi, aur user logged-in hai, toh DB se preferences uthayein
+        if (!occasion && !color && !category && !notes && !budget && req.user && req.user.id) {
+            const user = await User.findById(req.user.id);
+            if (user) {
+                color = color || user.favoriteColor || "";
+                budget = budget || user.defaultBudget || "";
+                category = category || user.favoriteCategory || "";
+                notes = notes || user.bioOrNotes || "";
+            }
+        }
+
+        // Check karein ki ab bhi koi preference available hai ya nahi
+        if (!occasion && !color && !category && !notes && !budget) {
             return res.status(400).json({
                 success: false,
-                error: 'Please share at least one style preference (occasion, color, category, or notes).'
+                error: 'Please share at least one style preference or save your preferences in your profile.'
             });
         }
 
@@ -29,14 +42,14 @@ const getStyleRecommendation = async (req, res) => {
         if (budget) filter.price = { $lte: Number(budget) };
 
         let candidates = await Product.find(filter)
-            .select('name description price category material keywords')
+            .select('name description price category material keywords imageURL') // <--- imageURL added here
             .sort({ createdAt: -1 })
             .limit(MAX_CANDIDATES)
             .lean();
 
         if (candidates.length < 5) {
             candidates = await Product.find({ stock: { $gt: 0 } })
-                .select('name description price category material keywords')
+                .select('name description price category material keywords imageURL') // <--- imageURL added here
                 .sort({ createdAt: -1 })
                 .limit(MAX_CANDIDATES)
                 .lean();
@@ -53,6 +66,7 @@ const getStyleRecommendation = async (req, res) => {
             material: p.material,
             price: p.price,
             keywords: p.keywords,
+            imageURL: p.imageURL, // <--- imageURL passed to prompt mapping
             description: (p.description || '').slice(0, 140)
         }));
 
@@ -66,14 +80,17 @@ const getStyleRecommendation = async (req, res) => {
 
         const systemPrompt = `You are the in-house AI stylist for "Sereine De Femme", a women's jewellery & accessories brand.
 Given a shopper's style preferences and a JSON list of available products, pick the best-matching items.
+
 Rules:
 - Only choose product ids that exist in the provided catalog. Never invent ids or products.
 - Choose between 3 and 6 products, ranked best match first.
+- **IMPORTANT COLOR / OCCASION MATCHING RULE:** If we do not have an exact product matching the user's preferred color or exact occasion, DO NOT panic or fail. Instead, pick the closest or most complementary pieces available in stock (e.g., versatile Gold, Silver, or Pearl pieces that blend well with any outfit/color).
+- In the "reason" field for each product, if it's not an exact color match, gracefully explain why this piece works well as an alternative (e.g., "While we don't have this in that exact tone, this gold finish beautifully complements your look").
 - Respond with STRICT JSON only, no markdown, no commentary outside the JSON, matching exactly this shape:
 {
   "styleSummary": "one short friendly sentence describing the overall look you curated",
   "recommendations": [
-    { "id": "<product id from catalog>", "reason": "one short sentence on why this piece fits their preferences" }
+    { "id": "<product id from catalog>", "reason": "one short sentence on why this piece fits their preferences (or why this alternative works)" }
   ]
 }`;
 
